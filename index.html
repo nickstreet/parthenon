@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Parthenon — 3D Model</title>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    model-viewer {
+      width: 100%;
+      height: 100%;
+      --poster-color: transparent;
+    }
+    .hud {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      padding: 12px 16px;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+      pointer-events: none;
+    }
+    .hud h1 {
+      font-size: 1.15rem;
+      color: #0f172a;
+      margin-bottom: 4px;
+    }
+    .hud p {
+      font-size: 0.85rem;
+      color: #475569;
+    }
+    .controls {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      gap: 10px;
+    }
+    button {
+      background: #f8fafc;
+      color: #0f172a;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      transition: background 0.15s ease;
+    }
+    button:hover { background: #e2e8f0; }
+  </style>
+</head>
+<body>
+
+  <div class="hud">
+    <h1>The Parthenon</h1>
+    <p>Drag to rotate &bull; Scroll or pinch to zoom &bull; Right-click or two-finger drag to pan</p>
+  </div>
+
+  <model-viewer
+    id="viewer"
+    src="parthenon.glb"
+    alt="3D scale model of the Parthenon"
+    camera-controls
+    touch-action="pan-y"
+    environment-image="legacy"
+    tone-mapping="agx"
+    exposure="0.65"
+    shadow-intensity="1.6"
+    shadow-softness="0.5"
+    auto-rotate
+    auto-rotate-delay="3000"
+    rotation-per-second="12deg">
+  </model-viewer>
+
+  <div class="controls">
+    <button id="toggle-rotate" type="button">Pause Spin</button>
+    <button id="reset-view" type="button">Reset View</button>
+  </div>
+
+  <script>
+    const viewer = document.getElementById('viewer');
+    const rotateBtn = document.getElementById('toggle-rotate');
+    const resetBtn = document.getElementById('reset-view');
+
+    rotateBtn.addEventListener('click', () => {
+      if (viewer.hasAttribute('auto-rotate')) {
+        viewer.removeAttribute('auto-rotate');
+        rotateBtn.textContent = 'Auto Spin';
+      } else {
+        viewer.setAttribute('auto-rotate', '');
+        rotateBtn.textContent = 'Pause Spin';
+      }
+    });
+
+    resetBtn.addEventListener('click', () => {
+      viewer.cameraTarget = 'auto auto auto';
+      viewer.cameraOrbit = 'auto auto auto';
+      viewer.fieldOfView = 'auto';
+    });
+  </script>
+
+</body>
+</html>

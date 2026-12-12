@@ -9,7 +9,7 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      background: radial-gradient(circle at 50% 45%, #334155 0%, #0f172a 100%);
       height: 100vh;
       width: 100vw;
       overflow: hidden;
@@ -29,7 +29,7 @@
       backdrop-filter: blur(8px);
       padding: 12px 16px;
       border-radius: 12px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
       pointer-events: none;
     }
     .hud h1 {
@@ -57,7 +57,7 @@
       font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
       transition: background 0.15s ease;
     }
     button:hover { background: #e2e8f0; }
@@ -76,14 +76,17 @@
     alt="3D scale model of the Parthenon"
     camera-controls
     touch-action="pan-y"
-    environment-image="legacy"
-    tone-mapping="agx"
-    exposure="0.65"
-    shadow-intensity="1.6"
-    shadow-softness="0.5"
+    camera-orbit="38deg 72deg 88%"
+    min-camera-orbit="auto auto 30%"
+    field-of-view="34deg"
+    min-field-of-view="8deg"
+    tone-mapping="aces"
+    exposure="0.95"
+    shadow-intensity="2.2"
+    shadow-softness="0.25"
     auto-rotate
-    auto-rotate-delay="3000"
-    rotation-per-second="12deg">
+    auto-rotate-delay="4000"
+    rotation-per-second="10deg">
   </model-viewer>
 
   <div class="controls">
@@ -95,6 +98,123 @@
     const viewer = document.getElementById('viewer');
     const rotateBtn = document.getElementById('toggle-rotate');
     const resetBtn = document.getElementById('reset-view');
+
+    const DEFAULT_ORBIT = '38deg 72deg 88%';
+    const DEFAULT_FOV = '34deg';
+
+    // Asymmetric directional sun + cool sky equirectangular environment
+    // so the two shallow roof slopes receive distinctly different lighting.
+    function createDirectionalEnvironment() {
+      const width = 512;
+      const height = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+
+      // Base sky-to-ground gradient with readable architectural shadow fill
+      const sky = ctx.createLinearGradient(0, 0, 0, height);
+      sky.addColorStop(0.0, '#44556d');
+      sky.addColorStop(0.45, '#73859c');
+      sky.addColorStop(0.52, '#536071');
+      sky.addColorStop(1.0, '#2c3543');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, height);
+
+      // Horizontal azimuth contrast: bright warm side vs dimmer cool shadow side
+      const horiz = ctx.createLinearGradient(0, 0, width, 0);
+      horiz.addColorStop(0.0, 'rgba(255, 244, 224, 0.25)');
+      horiz.addColorStop(0.26, 'rgba(255, 248, 236, 0.48)');
+      horiz.addColorStop(0.58, 'rgba(42, 56, 78, 0.28)');
+      horiz.addColorStop(0.76, 'rgba(30, 44, 66, 0.44)');
+      horiz.addColorStop(1.0, 'rgba(255, 244, 224, 0.25)');
+      ctx.fillStyle = horiz;
+      ctx.fillRect(0, 0, width, height);
+
+      // Strong directional key light lobe on one side (~35deg elevation)
+      const keyX = width * 0.24;
+      const keyY = height * 0.30;
+      const keyGlow = ctx.createRadialGradient(keyX, keyY, 4, keyX, keyY, width * 0.26);
+      keyGlow.addColorStop(0.0, 'rgba(255, 252, 244, 1.0)');
+      keyGlow.addColorStop(0.24, 'rgba(255, 245, 226, 0.92)');
+      keyGlow.addColorStop(0.58, 'rgba(255, 234, 204, 0.36)');
+      keyGlow.addColorStop(1.0, 'rgba(255, 234, 204, 0.0)');
+      ctx.fillStyle = keyGlow;
+      ctx.fillRect(0, 0, width, height);
+
+      // Tight bright core for crisp specular contrast along the roof ridge
+      const sunCore = ctx.createRadialGradient(keyX, keyY, 2, keyX, keyY, width * 0.08);
+      sunCore.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+      sunCore.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+      ctx.fillStyle = sunCore;
+      ctx.fillRect(0, 0, width, height);
+
+      return canvas.toDataURL('image/png');
+    }
+
+    viewer.environmentImage = createDirectionalEnvironment();
+
+    function getHierarchyName(obj) {
+      const parts = [];
+      let cur = obj;
+      while (cur) {
+        if (cur.name) parts.push(cur.name.toLowerCase());
+        cur = cur.parent;
+      }
+      return parts.join(' ');
+    }
+
+    // Apply named materials if present in GLB, and fall back to node-name
+    // material overrides (needed when the GLB has no embedded materials).
+    viewer.addEventListener('load', () => {
+      if (viewer.model?.materials) {
+        for (const mat of viewer.model.materials) {
+          const name = (mat.name || '').toLowerCase();
+          if (name.includes('cella') || name.includes('celar') || name.includes('inner') || name.includes('wall')) {
+            mat.pbrMetallicRoughness.setBaseColorFactor([0.45, 0.40, 0.35, 1.0]);
+            mat.pbrMetallicRoughness.setRoughnessFactor(0.95);
+          } else if (name.includes('roof') || name.includes('tile')) {
+            mat.pbrMetallicRoughness.setBaseColorFactor([0.74, 0.69, 0.62, 1.0]);
+            mat.pbrMetallicRoughness.setRoughnessFactor(0.55);
+            mat.pbrMetallicRoughness.setMetallicFactor(0.12);
+          }
+        }
+      }
+
+      const sceneSym = Object.getOwnPropertySymbols(viewer).find(
+        (sym) => sym.description === 'scene'
+      );
+      const threeScene = sceneSym ? viewer[sceneSym] : null;
+      if (!threeScene) return;
+
+      threeScene.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        const fullName = getHierarchyName(obj);
+
+        if (fullName.includes('roof') || fullName.includes('tile')) {
+          const mat = obj.material.clone();
+          mat.color.setRGB(0.74, 0.69, 0.62);
+          mat.roughness = 0.55;
+          mat.metalness = 0.12;
+          mat.flatShading = true;
+          mat.needsUpdate = true;
+          obj.material = mat;
+        } else if (
+          fullName.includes('celar') ||
+          fullName.includes('cella') ||
+          fullName.includes('inner') ||
+          fullName.includes('wall')
+        ) {
+          const mat = obj.material.clone();
+          mat.color.setRGB(0.45, 0.40, 0.35);
+          mat.roughness = 0.95;
+          mat.needsUpdate = true;
+          obj.material = mat;
+        }
+      });
+
+      threeScene.queueRender?.();
+    });
 
     rotateBtn.addEventListener('click', () => {
       if (viewer.hasAttribute('auto-rotate')) {
@@ -108,8 +228,8 @@
 
     resetBtn.addEventListener('click', () => {
       viewer.cameraTarget = 'auto auto auto';
-      viewer.cameraOrbit = 'auto auto auto';
-      viewer.fieldOfView = 'auto';
+      viewer.cameraOrbit = DEFAULT_ORBIT;
+      viewer.fieldOfView = DEFAULT_FOV;
     });
   </script>
 

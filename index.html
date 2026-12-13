@@ -56,11 +56,16 @@
     .controls {
       position: absolute;
       bottom: 20px;
-      right: 20px;
+      left: 16px;
+      right: 16px;
       display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       gap: 10px;
+      pointer-events: none;
     }
     button {
+      pointer-events: auto;
       background: #f8fafc;
       color: #0f172a;
       border: none;
@@ -102,14 +107,20 @@
   </model-viewer>
 
   <div class="controls">
+    <button id="toggle-roof" type="button" aria-pressed="false">Hide Roof</button>
     <button id="toggle-rotate" type="button">Pause Spin</button>
     <button id="reset-view" type="button">Reset View</button>
   </div>
 
   <script>
     const viewer = document.getElementById('viewer');
+    const roofBtn = document.getElementById('toggle-roof');
     const rotateBtn = document.getElementById('toggle-rotate');
     const resetBtn = document.getElementById('reset-view');
+
+    let threeScene = null;
+    let roofMeshes = [];
+    let roofHidden = false;
 
     const DEFAULT_ORBIT = '38deg 72deg 88%';
     const DEFAULT_FOV = '34deg';
@@ -176,6 +187,15 @@
       return parts.join(' ');
     }
 
+    function applyRoofVisibility() {
+      for (const mesh of roofMeshes) {
+        mesh.visible = !roofHidden;
+      }
+      roofBtn.textContent = roofHidden ? 'Show Roof' : 'Hide Roof';
+      roofBtn.setAttribute('aria-pressed', String(roofHidden));
+      threeScene?.queueRender?.();
+    }
+
     // Apply named materials if present in GLB, and fall back to node-name
     // material overrides (needed when the GLB has no embedded materials).
     viewer.addEventListener('load', () => {
@@ -196,14 +216,16 @@
       const sceneSym = Object.getOwnPropertySymbols(viewer).find(
         (sym) => sym.description === 'scene'
       );
-      const threeScene = sceneSym ? viewer[sceneSym] : null;
+      threeScene = sceneSym ? viewer[sceneSym] : null;
       if (!threeScene) return;
 
+      roofMeshes = [];
       threeScene.traverse((obj) => {
         if (!obj.isMesh || !obj.material) return;
         const fullName = getHierarchyName(obj);
 
         if (fullName.includes('roof') || fullName.includes('tile')) {
+          roofMeshes.push(obj);
           const mat = obj.material.clone();
           mat.color.setRGB(0.74, 0.69, 0.62);
           mat.roughness = 0.55;
@@ -225,7 +247,12 @@
         }
       });
 
-      threeScene.queueRender?.();
+      applyRoofVisibility();
+    });
+
+    roofBtn.addEventListener('click', () => {
+      roofHidden = !roofHidden;
+      applyRoofVisibility();
     });
 
     rotateBtn.addEventListener('click', () => {
